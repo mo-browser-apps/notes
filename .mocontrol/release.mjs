@@ -487,7 +487,7 @@ if (command === 'register') {
     const state =
       env.JOB_STATUS === 'cancelled' ? 'cancelled' : tests === 'passed' ? 'passed' : 'failed';
     const resultsUrl = env.TEST_RESULTS_URL?.startsWith('https://') ? env.TEST_RESULTS_URL : null;
-    await call('tests', {
+    const release = await call('tests', {
       tests: {
         total: null,
         failed: null,
@@ -496,9 +496,13 @@ if (command === 'register') {
         ...report,
         state,
         resultsUrl: state === 'failed' ? resultsUrl : null,
+        // Only tests that ran to the end may still release when the app releases anyway.
+        completed: (tests === 'passed' || tests === 'failed') && env.JOB_STATUS === 'success',
       },
     });
     if (env.GITHUB_STEP_SUMMARY)
       await appendFile(env.GITHUB_STEP_SUMMARY, `**Tests ${version}:** ${state}.\n`);
+    // MoControl keeps the release queued to build, or ends it: then no installer builds.
+    if (release.state !== 'queued') process.exit(1);
   }
 } else throw new Error('Unknown release command');
