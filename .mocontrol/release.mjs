@@ -219,8 +219,9 @@ async function useBadgedIcons() {
 }
 
 /**
- * Totals and the first 50 failed tests of the JUnit report at `file`, sized for MoControl, which shows
- * their text as is. `files` are the failed tests' attachments, to upload with the report.
+ * Totals and the first 500 tests of the JUnit report at `file`, sized for MoControl, which shows their
+ * text as is; the first 50 failed ones keep their failure. `files` are the failed tests' attachments,
+ * to upload with the report.
  */
 function testReport(file, xml) {
   const decode = (text) =>
@@ -255,24 +256,42 @@ function testReport(file, xml) {
     log: /\.(log|txt)$/i,
   };
   let total = 0,
-    failed = 0;
-  const failures = [],
+    failed = 0,
+    detailed = 0;
+  const cases = [],
     files = [];
   for (const [, head, body = ''] of xml.matchAll(
     /<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g,
   )) {
+    const test = attributes(head);
+    const seconds = Number(test.time);
+    const listed = {
+      name: clip(test.name ?? 'Unnamed test', 300),
+      file: clip(test.classname ? relative(test.classname) : null, 300),
+      durationMs: Number.isFinite(seconds) && seconds >= 0 ? Math.round(seconds * 1000) : null,
+    };
     // Skipped tests neither pass nor fail.
-    if (/<skipped\b/.test(body)) continue;
+    if (/<skipped\b/.test(body)) {
+      cases.push({ ...listed, state: 'skipped' });
+      continue;
+    }
     total++;
     const failure = /<(failure|error)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1>)/.exec(body);
-    if (!failure) continue;
+    if (!failure) {
+      cases.push({ ...listed, state: 'passed' });
+      continue;
+    }
     failed++;
     // Relative to the report's folder.
     const attached = [...body.matchAll(/\[\[ATTACHMENT\|([^\]\n]+)\]\]/g)].map(([, path]) =>
       resolve(dirname(file), path.trim()),
     );
     files.push(...attached);
-    if (failures.length === 50) continue;
+    if (detailed === 50) {
+      cases.push({ ...listed, state: 'failed' });
+      continue;
+    }
+    detailed++;
     // Playwright's text: a heading naming the test, then the error and its context, ANSI-coloured.
     const lines = stripVTControlCharacters(decode(failure[3] ?? '')).split('\n');
     const error = lines.findIndex((line) => /^\s*Error:/.test(line));
@@ -289,10 +308,9 @@ function testReport(file, xml) {
       .map((line) => line.slice(Number.isFinite(indent) ? indent : 0).trimEnd())
       .join('\n')
       .trimEnd();
-    const test = attributes(head);
-    failures.push({
-      name: clip(test.name ?? 'Unnamed test', 300),
-      file: clip(test.classname ? relative(test.classname) : null, 300),
+    cases.push({
+      ...listed,
+      state: 'failed',
       message: clip(message && relative(message), 500),
       details: clip(relative(details) || null, 2000),
       attachments: Object.keys(kinds).filter((kind) =>
@@ -300,7 +318,9 @@ function testReport(file, xml) {
       ),
     });
   }
-  return { summary: { total, failed, failures }, files };
+  // Failed tests first, as MoControl lists them, so a long report keeps them all.
+  cases.sort((a, b) => Number(b.state === 'failed') - Number(a.state === 'failed'));
+  return { summary: { total, failed, cases: cases.slice(0, 500) }, files };
 }
 
 if (command === 'register') {
@@ -438,7 +458,7 @@ if (command === 'register') {
       await summary(command === 'failed' ? `failed during ${during[failureStage]}.` : 'cancelled.');
   }
 } else if (command === 'testing') {
-  await call('tests', { tests: { state: 'running' } }).catch(async (error) => {
+  await call('tests', { target, tests: { state: 'running' } }).catch(async (error) => {
     if (error.status !== 409 && error.status !== 400) throw error;
     await stage({ unreserved: true });
     throw new Error(
@@ -451,7 +471,7 @@ if (command === 'register') {
   if (typeof script !== 'string' || !script.trim() || script.includes('Error: no test specified')) {
     console.log('No test script in package.json; building without tests.');
     await stage({ tests: 'skipped' });
-    await call('tests', { tests: { state: 'skipped' } });
+    await call('tests', { target, tests: { state: 'skipped' } });
   } else {
     const junit = `${process.cwd()}/drover/junit.xml`.replaceAll('\\', '/');
     await rm(junit, { force: true });
@@ -488,11 +508,13 @@ if (command === 'register') {
       env.JOB_STATUS === 'cancelled' ? 'cancelled' : tests === 'passed' ? 'passed' : 'failed';
     const resultsUrl = env.TEST_RESULTS_URL?.startsWith('https://') ? env.TEST_RESULTS_URL : null;
     const release = await call('tests', {
+      target,
       tests: {
         total: null,
         failed: null,
         durationMs: null,
         failures: [],
+        cases: [],
         ...report,
         state,
         resultsUrl: state === 'failed' ? resultsUrl : null,
@@ -501,7 +523,7 @@ if (command === 'register') {
       },
     });
     if (env.GITHUB_STEP_SUMMARY)
-      await appendFile(env.GITHUB_STEP_SUMMARY, `**Tests ${version}:** ${state}.\n`);
+      await appendFile(env.GITHUB_STEP_SUMMARY, `**Tests ${targetName} ${version}:** ${state}.\n`);
     // MoControl keeps the release queued to build, or ends it: then no installer builds.
     if (release.state !== 'queued') process.exit(1);
   }
