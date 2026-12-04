@@ -139,6 +139,9 @@ export function AppCommands() {
       case "view.sort":
         notes.setSortMode(value as SortMode)
         break
+      case "feedback.open":
+        actions.openFeedback()
+        break
     }
   }
   const executeRef = React.useRef(execute)

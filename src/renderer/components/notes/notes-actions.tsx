@@ -2,6 +2,7 @@ import * as React from "react"
 import { strToU8 } from "fflate"
 import { toast } from "sonner"
 
+import { FeedbackDialog } from "@/components/feedback/feedback-dialog"
 import { NotesActionsContext, type NotesActions } from "@/components/notes/notes-actions-context"
 import { ipc } from "@/gen/ipc"
 import { ConfirmDialog, undoToast } from "@/components/ui/confirm-dialog"
@@ -36,6 +37,7 @@ export function NotesActionsProvider({ children }: { children: React.ReactNode }
   const [pendingNoteId, setPendingNoteId] = React.useState<string | null>(null)
   const [pendingFolderId, setPendingFolderId] = React.useState<string | null>(null)
   const [folderMode, setFolderMode] = React.useState<"move" | "delete">("move")
+  const [feedbackOpen, setFeedbackOpen] = React.useState(false)
 
   const notesRef = React.useRef(notes)
   notesRef.current = notes
@@ -126,6 +128,7 @@ export function NotesActionsProvider({ children }: { children: React.ReactNode }
           toast.error("Couldn't import the files", { description: errorMessage(error) })
         }
       },
+      openFeedback: () => setFeedbackOpen(true),
     }),
     [createFolder, importFiles, renamingFolderId]
   )
@@ -133,6 +136,8 @@ export function NotesActionsProvider({ children }: { children: React.ReactNode }
   return (
     <NotesActionsContext.Provider value={actions}>
       {children}
+
+      <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
 
       <ConfirmDialog
         open={pendingNote !== null}

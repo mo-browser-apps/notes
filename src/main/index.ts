@@ -2,6 +2,7 @@ import { app, BrowserWindow, displays, ipc, Theme } from '@mobrowser/api';
 import { OpenSettingsRequest, SetThemeRequest } from './gen/app';
 import { MenuCommand } from './gen/menu';
 import { AppServiceDescriptor, MenuServiceDescriptor, WindowServiceDescriptor } from './gen/ipc_service';
+import { registerFeedbackService } from './feedback';
 import { registerFilesService } from './files';
 import { installAppMenu } from './menu';
 import { guardNavigation } from './navigation';
@@ -98,6 +99,7 @@ if (checkForUpdatesAutomatically()) {
 
 // Handle the IPC calls from the renderer process.
 registerFilesService(win)
+registerFeedbackService(win)
 registerSettingsService()
 
 // The unary methods; OnCommand is owned by `menuService` above.

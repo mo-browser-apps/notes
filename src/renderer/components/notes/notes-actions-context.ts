@@ -13,7 +13,8 @@ import * as React from "react"
 
 /**
  * App-level actions reachable from several places (toolbar, context menus, shortcuts):
- * confirmed deletes with Undo, and Markdown import/export through the main process.
+ * confirmed deletes with Undo, Markdown import/export through the main process, and the feedback
+ * form.
  */
 export interface NotesActions {
   /** Creates a folder and starts renaming it in the sidebar. */
@@ -25,6 +26,8 @@ export interface NotesActions {
   exportNote: (noteId: string) => Promise<void>
   exportAll: () => Promise<void>
   importMarkdown: () => Promise<void>
+  /** Opens the Send Feedback form. */
+  openFeedback: () => void
 }
 
 export const NotesActionsContext = React.createContext<NotesActions | null>(null)

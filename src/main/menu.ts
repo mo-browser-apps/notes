@@ -16,7 +16,8 @@ import { UPDATES_ENABLED } from './updates';
  * The application menu.
  *
  * Replaces MōBrowser's default, browser-flavored menu with the app's own commands: File (notes,
- * folders, import/export), Edit, Format, Note, View (sidebar, Edit/Preview, sort) and Window.
+ * folders, import/export), Edit, Format, Note, View (sidebar, Edit/Preview, sort), Window and Help
+ * (Send Feedback…).
  * Appearance lives in Settings → General. Custom items don't act in the main process: they hand a command to the renderer through
  * `dispatch` (see MenuService in src/main/index.ts), and the renderer reports its state back so
  * items are enabled, labelled and checked to match (`AppMenu.update`).
@@ -114,6 +115,9 @@ export function installAppMenu(win: BrowserWindow, dispatch: MenuDispatch): AppM
   const toggleMode = command('view.mode', 'Show Preview', 'CommandOrControl+Shift+P');
   const sortItems = SORT_OPTIONS.map(([value, label]) => choice('view.sort', value, label));
 
+  // Help — opens the renderer's feedback form; it needs no notes, only no other dialog open.
+  const sendFeedback = command('feedback.open', 'Send Feedback…');
+
   // About and Settings work in every renderer state (even before the notes load): never disabled.
   const about = new MenuItem({ id: 'about', label: `About ${app.name}`, action: () => openSettings('about') });
   const settings = new MenuItem({
@@ -158,11 +162,14 @@ export function installAppMenu(win: BrowserWindow, dispatch: MenuDispatch): AppM
   });
 
   if (isMac) {
-    app.setMenu(new Menu({ items: [macAppMenu(about, settings), fileMenu, editMenu, formatMenu, noteMenu, viewMenu, windowMenu()] }));
+    const helpMenu = new MenuWithRole({ role: 'helpMenu', items: [sendFeedback] });
+    app.setMenu(
+      new Menu({ items: [macAppMenu(about, settings), fileMenu, editMenu, formatMenu, noteMenu, viewMenu, windowMenu(), helpMenu] }),
+    );
   } else if (process.platform === 'win32') {
     // No menu bar on Windows: the window has no titlebar to hang it from (see index.ts), and the
-    // renderer handles every shortcut itself (AppCommands); Settings and About are in the
-    // sidebar's menu.
+    // renderer handles every shortcut itself (AppCommands); Settings, About and Send Feedback are
+    // in the sidebar's menu.
     win.setMenu(null);
   }
 
@@ -182,6 +189,8 @@ export function installAppMenu(win: BrowserWindow, dispatch: MenuDispatch): AppM
         if (item !== 'separator') item.setEnabled(live && state.canFormat);
       }
       for (const item of sortItems) item.setEnabled(live);
+      // The feedback form doesn't need the notes loaded, only no dialog in the way.
+      sendFeedback.setEnabled(!state.modal);
       toggleSidebar.setLabel(state.sidebarOpen ? 'Hide Sidebar' : 'Show Sidebar');
       toggleMode.setLabel(editing ? 'Show Preview' : 'Edit Markdown');
       sortItems.forEach((item, index) => item.setChecked(SORT_OPTIONS[index][0] === state.sortMode));

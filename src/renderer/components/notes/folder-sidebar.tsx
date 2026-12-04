@@ -5,6 +5,7 @@ import {
   FileUpIcon,
   FolderIcon,
   FolderPlusIcon,
+  MessageSquareIcon,
   NotebookTextIcon,
   PencilIcon,
   SettingsIcon,
@@ -137,7 +138,7 @@ function openSettings() {
 }
 
 function SidebarMoreMenu() {
-  const { importMarkdown, exportAll } = useNotesActions()
+  const { importMarkdown, exportAll, openFeedback } = useNotesActions()
 
   return (
     <DropdownMenu>
@@ -162,6 +163,11 @@ function SidebarMoreMenu() {
             <SettingsIcon />
             Settings…
             <DropdownMenuShortcut>{shortcutLabel(",")}</DropdownMenuShortcut>
+          </DropdownMenuItem>
+          {/* Also Help ▸ Send Feedback… on macOS; the only way in on Windows and Linux. */}
+          <DropdownMenuItem onClick={openFeedback}>
+            <MessageSquareIcon />
+            Send Feedback…
           </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>
