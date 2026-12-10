@@ -52,8 +52,8 @@ async function systemInfo() {
 }
 
 // Where this app's feedback goes. The key identifies the app and is not a secret.
-const FEEDBACK_URL = 'https://ingest.stage.appdrover.com/v1';
-const FEEDBACK_KEY = '441c5959cc221451c5f84cb1f36aa1db';
+const FEEDBACK_URL = 'https://ingest.appdrover.com/v1';
+const FEEDBACK_KEY = '8eac909d9a870c37a40f2938da5a11f8';
 
 export type FeedbackCategory = 'bug' | 'feature' | 'question' | 'other';
 const CATEGORIES: readonly string[] = ['bug', 'feature', 'question', 'other'] satisfies FeedbackCategory[];
